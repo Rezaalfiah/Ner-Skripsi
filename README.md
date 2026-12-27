@@ -9,37 +9,39 @@ pinned: false
 
 # NER untuk abstrak penelitian tanaman herbal
 
-Dalam skripsi ini, saya membandingkan dua model *Named Entity Recognition* (NER) untuk mengenali istilah penting dalam abstrak penelitian tanaman herbal berbahasa Indonesia.
+Dalam skripsi ini, saya membandingkan cara **BiLSTM** dan **Multinomial Naive Bayes (MNB)** mengenali istilah dalam abstrak ilmiah berbahasa Indonesia. Tugas ini disebut *Named Entity Recognition* (NER). Aplikasi menyoroti nama tanaman, senyawa, metode pengujian, dan istilah lain langsung pada teks asli.
 
-Aplikasi web ini menandai nama tanaman, senyawa, metode pengujian, dan istilah lain dengan warna yang berbeda. Dengan begitu, pembaca bisa menemukan istilah yang dicari sekaligus melihat konteksnya dalam kalimat asli.
+[Menjalankan aplikasi](#menjalankan-aplikasi) · [Hasil penelitian](#model-dan-hasil-penelitian) · [Struktur proyek](#struktur-proyek)
 
-## Contoh hasil analisis
+## Mencoba kedua model
 
-Coba masukkan kalimat ini ke kolom **Abstrak**.
+[Jalankan aplikasi di komputer sendiri](#menjalankan-aplikasi) atau buka [demo daring](https://named-entity-recognition-toga.web.id/). Dari beranda, pilih **Mulai Analisis**. Keempat kolom wajib diisi. Hanya teks abstrak yang diproses oleh model.
 
-> Penelitian ini menguji aktivitas antioksidan ekstrak daun kelor.
+Gunakan contoh fiktif berikut untuk mencoba kedua model dengan teks yang sama.
 
-Berikut hasil yang ditampilkan aplikasi saat kalimat tersebut diproses dengan masing-masing model.
+| Kolom | Contoh isian |
+| --- | --- |
+| Judul Jurnal | Uji Aktivitas Antioksidan Ekstrak Daun Kelor |
+| Nama Penulis | Ayu Lestari |
+| Tahun Terbit | 2025 |
+| Abstrak | Penelitian ini menguji aktivitas antioksidan ekstrak daun kelor. |
+
+Pilih **BiLSTM**, lalu klik **Proses Analisis NER**. Catat hasilnya, ganti model ke **Multinomial Naive Bayes (MNB)**, lalu klik tombol yang sama.
+
+### Contoh hasil analisis
 
 | Model | Efek (`EFFECT`) | Terapi (`TREATMENT`) |
 | --- | --- | --- |
 | BiLSTM | aktivitas antioksidan | ekstrak daun kelor |
-| Multinomial Naive Bayes (MNB) | aktivitas antioksidan | ekstrak daun |
+| MNB | aktivitas antioksidan | ekstrak daun |
 
-MNB melewatkan kata *kelor* pada contoh ini. Saat memeriksa hasil, perhatikan juga apakah sorotan sudah mencakup seluruh frasa.
+Kedua model menandai *aktivitas antioksidan* sebagai efek. Perbedaannya ada pada kata *kelor*. BiLSTM menyertakannya dalam frasa *ekstrak daun kelor*, sedangkan sorotan MNB berhenti di kata *daun*.
 
-## Cara mencoba
+Untuk mencoba abstrak lain, gunakan teks dengan panjang maksimal **10.000 karakter dan 1.000 token**. Tanda baca ikut dihitung sebagai token. Jika hasil salinan dari PDF memuat deretan simbol yang sulit dibaca, cocokkan bagian itu dengan dokumen aslinya.
 
-1. Buka [demo aplikasi](https://named-entity-recognition-toga.web.id/) atau [jalankan aplikasi di komputer sendiri](#menjalankan-aplikasi). Pilih **Mulai Analisis**.
-2. Isi judul jurnal, nama penulis, tahun terbit, dan abstrak. Semua kolom wajib diisi. Model hanya menganalisis isi abstrak.
-3. Pilih **BiLSTM** atau **Multinomial Naive Bayes (MNB)**, lalu klik **Proses Analisis NER**.
-4. Untuk membandingkan hasilnya, pilih model lain dan proses kembali abstrak yang sama.
+## Membaca hasil
 
-Batas panjang abstrak adalah **10.000 karakter dan 1.000 token**. Tanda baca juga dihitung sebagai token. Jika teks yang disalin dari PDF berisi deretan simbol yang sulit dibaca, periksa kembali bagian itu di dokumen aslinya.
-
-### Membaca hasil
-
-Sorotan warna menunjukkan setiap kemunculan entitas dalam teks asli. **Tabel Klasifikasi** mengelompokkan temuan berdasarkan kategori. Di **Detail Entitas Unik**, frasa yang hanya berbeda huruf besar dan kecil muncul sekali dengan semua label yang terdeteksi.
+Periksa sorotan pada abstrak untuk melihat letak setiap entitas dalam kalimat. **Tabel Klasifikasi** merangkum temuan per kategori. **Detail Entitas Unik** menggabungkan penulisan seperti *Jahe* dan *jahe* dalam satu baris beserta semua label yang ditemukan.
 
 | Label | Kategori | Contoh |
 | --- | --- | --- |
@@ -52,7 +54,7 @@ Sorotan warna menunjukkan setiap kemunculan entitas dalam teks asli. **Tabel Kla
 | `METHOD` | Metode penelitian atau pengujian | DPPH |
 | `POPULATION` | Subjek penelitian | ibu hamil |
 
-**Mengapa *ekstrak kunyit* masuk kategori terapi?** Setelah model memberi label, aplikasi memeriksa konteks kata *ekstrak*. Jika kata berikutnya dikenali sebagai tanaman (`HERB`), aplikasi menggabungkan keduanya menjadi satu frasa `TREATMENT`. Aturan ini juga mencakup bagian tanaman seperti *daun* atau *rimpang* di antara keduanya. Jika *kunyit* muncul sendiri, aplikasi mempertahankan label dari model.
+Ada aturan khusus untuk kata *ekstrak*. Jika model mengenali *kunyit* sebagai tanaman (`HERB`) dalam frasa *ekstrak kunyit*, aplikasi menggabungkan kedua kata itu menjadi satu entitas `TREATMENT`. Aturan ini juga berlaku jika ada bagian tanaman di antaranya, seperti pada *ekstrak rimpang kunyit*. Aplikasi menerapkan aturan ini setelah model yang dipilih selesai membuat prediksi.
 
 ## Model dan hasil penelitian
 
@@ -70,7 +72,11 @@ Tabel 4.12 pada Bab IV skripsi merangkum hasil evaluasi pada **216 kalimat uji i
 | BiLSTM | 92,86% | 91,00% | 91,92% |
 | MNB | 67,47% | 72,60% | 69,94% |
 
-Skor F1 yang tampil di aplikasi berasal dari evaluasi tersebut. Skor ini belum mencakup aturan tambahan untuk frasa seperti *ekstrak kunyit*. Aplikasi hanya menandai istilah dalam teks dan tidak menilai khasiat tanaman atau memberi saran medis.
+Skor F1 di halaman analisis berasal dari data uji tersebut. Angka ini tidak menunjukkan tingkat keyakinan model terhadap abstrak yang baru dimasukkan. Evaluasi dilakukan sebelum penambahan aturan untuk frasa seperti *ekstrak kunyit*.
+
+Repositori ini menyediakan aplikasi dan model terlatih. Untuk menghitung ulang hasil penelitian, diperlukan notebook pelatihan dan data uji beranotasi yang tidak disertakan di sini.
+
+Hasil NER tetap perlu diperiksa dalam konteks artikel aslinya. Aplikasi tidak menilai khasiat tanaman atau memberikan saran medis.
 
 ## Menjalankan aplikasi
 
@@ -117,12 +123,18 @@ Secara bawaan, Gunicorn menjalankan satu worker dengan dua thread. Setiap worker
 
 </details>
 
-## Catatan pengembangan
+## Struktur proyek
 
-- [`app.py`](app.py) menangani validasi formulir, tokenisasi, prediksi, dan penyusunan hasil. Tampilan halaman ada di [`templates/`](templates/) serta [`static/`](static/).
-- Jika mengganti `bilstm_ner_model.keras`, gunakan `ner_mappings.pkl` dari pelatihan yang sama agar kosakata dan labelnya cocok. Untuk MNB, aplikasi memuat `multinb_ner_model.pkl` dan hanya memakai `naive_bayes_ner_model.pkl` jika berkas utama tidak tersedia.
-- Notebook pelatihan dan data uji beranotasi tidak disertakan, sehingga hasil evaluasi skripsi belum bisa dihitung ulang dari repositori ini saja.
-- Berkas di [`tests/`](tests/) menguji pengumpulan artikel dan memerlukan `scraping_toga.py` serta `scholar_api_toga.py` yang belum tersedia di repositori ini. Untuk memeriksa prediksi kedua model, gunakan [contoh hasil analisis](#contoh-hasil-analisis) di atas.
+| Berkas atau folder | Fungsi |
+| --- | --- |
+| [`app.py`](app.py) | Menjalankan aplikasi Flask, memvalidasi formulir, memecah teks menjadi token, dan menyusun hasil prediksi. |
+| [`models/`](models/) | Menyimpan model BiLSTM (TensorFlow/Keras), MNB (scikit-learn), serta pemetaan token dan label. |
+| [`templates/`](templates/) | Memuat halaman [Beranda](templates/index.html), [Tentang](templates/about.html), dan [Analisis](templates/analyze.html). |
+| [`static/`](static/) | Menyimpan [CSS](static/css/) dan [gambar tanaman](static/images/). |
+| [`requirements.txt`](requirements.txt) | Menentukan pustaka Python beserta versi yang digunakan. |
+| [`Dockerfile`](Dockerfile) | Menyiapkan lingkungan Python 3.10 dan menjalankan Flask melalui Gunicorn. |
+
+Jika mengganti `bilstm_ner_model.keras`, gunakan `ner_mappings.pkl` dari pelatihan yang sama agar kosakata dan labelnya cocok. Untuk MNB, aplikasi memuat `multinb_ner_model.pkl`. Berkas `naive_bayes_ner_model.pkl` hanya digunakan jika berkas utama tidak tersedia.
 
 ---
 
