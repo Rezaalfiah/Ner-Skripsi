@@ -7,154 +7,123 @@ app_port: 7860
 pinned: false
 ---
 
-# Named Entity Recognition pada Teks Tanaman Herbal
+# NER untuk abstrak penelitian tanaman herbal
 
-Proyek ini merupakan aplikasi berbasis web untuk mengidentifikasi dan mengelompokkan entitas penting dalam abstrak jurnal tanaman herbal berbahasa Indonesia. Sistem menerapkan **Named Entity Recognition (NER)** dengan skema **BIO tagging** untuk mengubah informasi yang terdapat dalam teks menjadi data yang lebih terstruktur.
+Dalam skripsi ini, saya membandingkan dua model *Named Entity Recognition* (NER) untuk mengenali istilah penting dalam abstrak penelitian tanaman herbal berbahasa Indonesia.
 
-Aplikasi menerima judul jurnal, nama penulis, tahun terbit, dan abstrak sebagai masukan. Hasil analisis disajikan dalam bentuk penanda berwarna pada teks, ringkasan berdasarkan kategori, serta tabel yang memuat setiap entitas yang terdeteksi.
+Aplikasi web ini menandai nama tanaman, senyawa, metode pengujian, dan istilah lain dengan warna yang berbeda. Dengan begitu, pembaca bisa menemukan istilah yang dicari sekaligus melihat konteksnya dalam kalimat asli.
 
-## Cakupan Entitas
+## Contoh hasil analisis
 
-Sistem dirancang untuk mengenali delapan kategori entitas berikut:
+Coba masukkan kalimat ini ke kolom **Abstrak**.
 
-| Label        | Kategori                         |
-| ------------ | -------------------------------- |
-| `HERB`       | Tanaman herbal                   |
-| `BODY_PART`  | Bagian atau anggota tubuh        |
-| `DISEASE`    | Penyakit atau keluhan            |
-| `COMPOUND`   | Senyawa atau kandungan aktif     |
-| `EFFECT`     | Efek atau aktivitas biologis     |
-| `TREATMENT`  | Terapi atau bentuk pengobatan    |
-| `METHOD`     | Metode penelitian atau pengujian |
-| `POPULATION` | Populasi atau subjek penelitian  |
+> Penelitian ini menguji aktivitas antioksidan ekstrak daun kelor.
 
-## Model yang Digunakan
+Berikut hasil yang ditampilkan aplikasi saat kalimat tersebut diproses dengan masing-masing model.
 
-Penelitian ini menggunakan dua model sebagai bahan perbandingan:
+| Model | Efek (`EFFECT`) | Terapi (`TREATMENT`) |
+| --- | --- | --- |
+| BiLSTM | aktivitas antioksidan | ekstrak daun kelor |
+| Multinomial Naive Bayes (MNB) | aktivitas antioksidan | ekstrak daun |
 
-- **Bidirectional Long Short-Term Memory (BiLSTM)** sebagai model utama. Model ini mempelajari konteks suatu token berdasarkan urutan kata sebelum dan sesudahnya.
-- **Multinomial Naive Bayes (MNB)** sebagai model baseline. Model ini mengklasifikasikan token berdasarkan fitur yang telah dipelajari tanpa mempertimbangkan hubungan sekuensial secara langsung.
+MNB melewatkan kata *kelor* pada contoh ini. Saat memeriksa hasil, perhatikan juga apakah sorotan sudah mencakup seluruh frasa.
 
-### Hasil Evaluasi
+## Cara mencoba
 
-| Model | Precision mikro | Recall mikro | F1 mikro |
-| ----- | --------------: | -----------: | -------: |
+1. Buka [demo aplikasi](https://named-entity-recognition-toga.web.id/) atau [jalankan aplikasi di komputer sendiri](#menjalankan-aplikasi). Pilih **Mulai Analisis**.
+2. Isi judul jurnal, nama penulis, tahun terbit, dan abstrak. Semua kolom wajib diisi. Model hanya menganalisis isi abstrak.
+3. Pilih **BiLSTM** atau **Multinomial Naive Bayes (MNB)**, lalu klik **Proses Analisis NER**.
+4. Untuk membandingkan hasilnya, pilih model lain dan proses kembali abstrak yang sama.
+
+Batas panjang abstrak adalah **10.000 karakter dan 1.000 token**. Tanda baca juga dihitung sebagai token. Jika teks yang disalin dari PDF berisi deretan simbol yang sulit dibaca, periksa kembali bagian itu di dokumen aslinya.
+
+### Membaca hasil
+
+Sorotan warna menunjukkan setiap kemunculan entitas dalam teks asli. **Tabel Klasifikasi** mengelompokkan temuan berdasarkan kategori. Di **Detail Entitas Unik**, frasa yang hanya berbeda huruf besar dan kecil muncul sekali dengan semua label yang terdeteksi.
+
+| Label | Kategori | Contoh |
+| --- | --- | --- |
+| `HERB` | Tanaman herbal | jahe |
+| `BODY_PART` | Bagian tubuh | lambung |
+| `DISEASE` | Penyakit atau keluhan | mual |
+| `COMPOUND` | Senyawa | gingerol |
+| `EFFECT` | Efek atau aktivitas biologis | aktivitas antioksidan |
+| `TREATMENT` | Terapi atau bahan perlakuan | ekstrak kunyit |
+| `METHOD` | Metode penelitian atau pengujian | DPPH |
+| `POPULATION` | Subjek penelitian | ibu hamil |
+
+**Mengapa *ekstrak kunyit* masuk kategori terapi?** Setelah model memberi label, aplikasi memeriksa konteks kata *ekstrak*. Jika kata berikutnya dikenali sebagai tanaman (`HERB`), aplikasi menggabungkan keduanya menjadi satu frasa `TREATMENT`. Aturan ini juga mencakup bagian tanaman seperti *daun* atau *rimpang* di antara keduanya. Jika *kunyit* muncul sendiri, aplikasi mempertahankan label dari model.
+
+## Model dan hasil penelitian
+
+Penelitian ini berfokus pada sepuluh tanaman obat keluarga (TOGA), yaitu jahe, kunyit, temulawak, lengkuas, daun sirih, kelor, pegagan, sambiloto, mengkudu, dan kumis kucing.
+
+Kedua model dilatih dengan data yang sama. Setiap token diberi label secara manual dengan skema BIO. Misalnya, pada frasa *aktivitas antioksidan*, `aktivitas` mendapat label `B-EFFECT` sebagai awal entitas dan `antioksidan` mendapat label `I-EFFECT` sebagai kelanjutannya. Token di luar entitas diberi label `O`.
+
+- **Bidirectional Long Short-Term Memory (BiLSTM)** membaca urutan token dari dua arah untuk memahami konteks sebelum dan sesudah setiap token.
+- **Multinomial Naive Bayes (MNB)** menggunakan ciri setiap token, termasuk kata yang muncul tepat sebelum dan sesudahnya.
+
+Tabel 4.12 pada Bab IV skripsi merangkum hasil evaluasi pada **216 kalimat uji internal** dengan **500 entitas acuan**. Ketiga metrik dihitung pada tingkat entitas.
+
+| Model | Presisi mikro | Recall mikro | F1 mikro |
+| --- | ---: | ---: | ---: |
 | BiLSTM | 92,86% | 91,00% | 91,92% |
 | MNB | 67,47% | 72,60% | 69,94% |
 
-Tabel 4.12 pada Bab IV melaporkan evaluasi tingkat entitas pada 216 kalimat uji internal dengan 500 entitas acuan. Website menampilkan F1 mikro dari eksperimen ini sebagai informasi model.
+Skor F1 yang tampil di aplikasi berasal dari evaluasi tersebut. Skor ini belum mencakup aturan tambahan untuk frasa seperti *ekstrak kunyit*. Aplikasi hanya menandai istilah dalam teks dan tidak menilai khasiat tanaman atau memberi saran medis.
 
+## Menjalankan aplikasi
 
-## Komponen Proyek
+Aplikasi ini menggunakan Flask, TensorFlow/Keras untuk BiLSTM, dan scikit-learn untuk MNB. Model terlatih sudah tersedia di [folder `models/`](models/). Aplikasi memuat setiap model saat pertama kali dipakai, jadi analisis pertama bisa memakan waktu lebih lama.
 
-```text
-Ner-Skripsi/
-├── app.py
-├── models/
-│   ├── bilstm_ner_model.keras
-│   ├── multinb_ner_model.pkl
-│   └── ner_mappings.pkl
-├── templates/
-│   ├── about.html
-│   ├── analyze.html
-│   ├── evaluate.html
-│   └── index.html
-├── static/
-│   ├── css/
-│   │   ├── home.css
-│   │   ├── about.css
-│   │   └── analyze.css
-│   └── images/
-├── requirements.txt
-├── Dockerfile
-└── README.md
-```
-
-Komponen utama dalam proyek ini meliputi:
-
-- `app.py` untuk menjalankan aplikasi, memuat model secara lazy, dan menangani proses prediksi.
-- `models/` untuk menyimpan model BiLSTM dalam format `.keras`, model Multinomial Naive Bayes, dan konfigurasi pemetaan NER.
-- `templates/` dan `static/` untuk membentuk antarmuka web serta menyediakan aset pendukung.
-- `requirements.txt` dan `Dockerfile` untuk mendefinisikan lingkungan aplikasi.
-
-## Teknologi
-
-Aplikasi dikembangkan menggunakan Python, Flask, TensorFlow/Keras, Scikit-learn, NumPy, HTML, dan CSS.
-
-Model BiLSTM dimuat dari arsitektur dan bobot yang tersimpan di `models/bilstm_ner_model.keras`. Pemuat model menyediakan layer `StripMask` dan melewati konfigurasi training yang tidak diperlukan untuk prediksi. Untuk Keras 3.12 pada Python 3.10, konfigurasi `quantization_config: null` dari ekspor Keras 3.13 disesuaikan hanya di memori. File model asli tidak ditulis ulang. Simpan `ner_mappings.pkl` dari ekspor pelatihan yang sama agar pemetaan token dan label sesuai.
-
-Model Multinomial Naive Bayes dimuat dari `models/multinb_ner_model.pkl`, berupa dictionary berisi `model` (MultinomialNB) dan `vectorizer` (DictVectorizer). Fitur token dan konteks mengikuti nama fitur vectorizer tersebut. Referensi helper notebook yang tersimpan sebagai metadata tidak diperlukan saat inferensi web. Ekspor lama berupa Pipeline di `naive_bayes_ner_model.pkl` tetap didukung jika file model baru tidak tersedia.
-
-Multinomial Naive Bayes memilih kelas dengan probabilitas tertinggi; penyaringan tambahan hanya diterapkan jika `best_nb_threshold` tersedia pada mapping ekspor. BiLSTM tetap menggunakan `best_threshold` dari ekspor pelatihannya. Probabilitas digunakan secara internal untuk prediksi, tidak disertakan dalam hasil. Perbaikan urutan BIO dilakukan setelah seluruh potongan BiLSTM digabung. Abstrak di atas 1.000 token ditolak dengan pesan validasi agar bagian akhir tidak terpotong diam-diam.
-
-Pengujian aplikasi memeriksa pemuatan model, alur prediksi, dan tampilan; pengujian ini tidak mengukur ulang akurasi penelitian. Untuk menilai kesalahan label dan kesesuaian tokenisasi secara menyeluruh, diperlukan kode preprocessing/pelatihan serta data uji beranotasi dari ekspor model yang sama.
-
-### Aturan konteks dan penyajian entitas
-
-- Sesuai aturan anotasi yang diminta, `ekstrak` yang langsung diikuti entitas HERB digabung sebagai satu TREATMENT, misalnya `ekstrak lengkuas putih` dan `ekstrak kunyit`. Bagian tanaman seperti `daun` atau `rimpang` di antaranya ikut dalam frasa. Salah ketik `esktrak` pada contoh input juga dikenali hanya dalam konteks ini; ejaan asli tetap ditampilkan. Nama tanaman yang disebut sendiri tetap mengikuti label model.
-- Aturan tersebut diterapkan setelah prediksi kedua model. Ini bukan pelatihan ulang dan bukan bukti peningkatan akurasi. Nilai F1 penelitian yang tercantum merupakan evaluasi model sebelumnya, bukan evaluasi baru atas aturan ini. Evaluasi akhir memerlukan data beranotasi dengan aturan frasa yang sama.
-- Detail Entitas Unik menggabungkan kata atau frasa yang hanya berbeda kapitalisasi dalam satu baris, dengan semua label yang ditemukan. Ringkasan kategori mencantumkan frasa sekali di setiap kategori yang terdeteksi. Abstrak menampilkan ejaan dan label masing-masing kemunculan. Untuk frasa TREATMENT, ejaan `ekstrak` diutamakan jika ditemukan bersama varian `esktrak`.
-- Sorotan memakai posisi token pada input asli sehingga penulisan angka, spasi, tanda baca, dan ejaan tidak direkonstruksi dari token model.
-- Angka desimal seperti `7,88` dan `0.05` menjadi satu token, mengikuti bentuk angka desimal yang ditemukan pada kosakata kedua artefak model. Aturan tokenisasi lain tetap perlu dibandingkan dengan notebook pelatihan aslinya.
-- Rangkaian panjang tanpa huruf yang didominasi simbol seperti `#!$&` ditolak sebagai indikasi teks salinan rusak. Pemeriksaan ini bersifat heuristik, bukan koreksi OCR; teks asli tetap ada di formulir untuk diperbaiki. Angka, persentase, satuan, dan notasi statistik biasa tetap diperbolehkan. Bagian yang rusak harus disalin ulang dari sumber atau ditranskripsi dengan OCR dan diperiksa, bukan ditebak oleh aplikasi.
-
-## Menjalankan secara lokal
-
-Pada Windows PowerShell, gunakan virtual environment proyek:
-
-```powershell
-.\venv\Scripts\python.exe app.py
-```
-
-Buka `http://127.0.0.1:5000`. Untuk memeriksa halaman dan prediksi kedua model:
-
-```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-Untuk menelusuri prediksi per token dan cakupan kosakata:
-
-```powershell
-.\venv\Scripts\python.exe scripts/diagnose_ner.py tests/fixtures/temulawak_screenshot.txt --output diagnostics/temulawak_audit.json
-```
-
-Fixture temulawak ditranskripsikan dari gambar pengguna untuk mereproduksi masalah; fixture ini bukan data uji beranotasi. Audit menampilkan tag aplikasi dan frekuensi label fitur token yang tersimpan pada model NB, tanpa menghitung akurasi. Istilah yang tidak ditemukan pada kosakata tetap dapat diprediksi dari konteks, tetapi tidak ada jaminan labelnya benar. Model yang berhasil dimuat dan pengujian program yang lulus tidak membuktikan bahwa seluruh hasil NER sudah tepat.
-
-## Konfigurasi VPS
-
-Konfigurasi Docker menggunakan satu worker Gunicorn agar hanya ada satu salinan model di RAM. Dua thread tetap memungkinkan aplikasi menangani lebih dari satu koneksi tanpa menggandakan proses TensorFlow. Model BiLSTM dan Multinomial Naive Bayes baru dimuat ketika dipilih untuk analisis.
-
-Nilai berikut dapat disesuaikan ketika container dijalankan:
-
-| Environment variable   | Default | Keterangan                                            |
-| ---------------------- | ------: | ----------------------------------------------------- |
-| `WEB_WORKERS`          |     `1` | Pertahankan satu worker pada VPS dengan RAM terbatas. |
-| `WEB_THREADS`          |     `2` | Jumlah thread permintaan pada worker.                 |
-| `WEB_TIMEOUT`          |   `180` | Batas waktu prediksi dalam detik.                     |
-| `STATIC_CACHE_SECONDS` | `86400` | Durasi cache CSS dan gambar di browser.               |
-| `PORT`                 |  `7860` | Port aplikasi di dalam container.                     |
-
-Contoh menjalankan container pada VPS:
+Salin repositori, lalu pilih salah satu cara di bawah ini.
 
 ```bash
-docker run -d --restart unless-stopped \
-  --name ner-herbal \
-  --memory 2g \
-  --cpus 2 \
-  -p 7860:7860 \
-  ner-herbal
+git clone https://github.com/Rezaalfiah/Ner-Skripsi.git
+cd Ner-Skripsi
 ```
 
-## Ruang Lingkup Penelitian
+### Python 3.10 di Windows PowerShell
 
-Data penelitian berfokus pada sepuluh tanaman herbal, yaitu temulawak, jahe, kunyit, mengkudu, lengkuas, sambiloto, daun sirih, pegagan, kelor, dan kumis kucing.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
+```
 
-Proyek ini dikembangkan untuk keperluan akademik dan masih bersifat eksperimental. Hasil prediksi dapat digunakan sebagai pendukung analisis awal, tetapi tidak dimaksudkan untuk menggantikan anotasi manual, penilaian ahli, atau pertimbangan medis.
+Buka [http://127.0.0.1:5000](http://127.0.0.1:5000). Untuk menjalankan aplikasi lagi, cukup gunakan perintah terakhir.
 
-## Demo
+### Docker
 
-https://named-entity-recognition-toga.web.id/
+```bash
+docker build -t ner-herbal .
+docker run --rm -p 7860:7860 ner-herbal
+```
 
-## Pengembang
+Buka [http://localhost:7860](http://localhost:7860).
 
-**Reza Alfiansyah** — Program Studi Informatika, Universitas Gunadarma
+<details>
+<summary>Konfigurasi Docker untuk VPS</summary>
+
+Secara bawaan, Gunicorn menjalankan satu worker dengan dua thread. Setiap worker memuat salinan model sendiri, jadi pertahankan satu worker jika RAM terbatas.
+
+| Variabel | Nilai awal | Fungsi |
+| --- | ---: | --- |
+| `WEB_WORKERS` | `1` | Jumlah proses Gunicorn |
+| `WEB_THREADS` | `2` | Jumlah thread per worker |
+| `WEB_TIMEOUT` | `180` | Batas waktu worker tidak merespons, dalam detik |
+| `STATIC_CACHE_SECONDS` | `86400` | Lama penyimpanan aset statis di browser, dalam detik |
+| `PORT` | `7860` | Port aplikasi di dalam container |
+
+</details>
+
+## Catatan pengembangan
+
+- [`app.py`](app.py) menangani validasi formulir, tokenisasi, prediksi, dan penyusunan hasil. Tampilan halaman ada di [`templates/`](templates/) serta [`static/`](static/).
+- Jika mengganti `bilstm_ner_model.keras`, gunakan `ner_mappings.pkl` dari pelatihan yang sama agar kosakata dan labelnya cocok. Untuk MNB, aplikasi memuat `multinb_ner_model.pkl` dan hanya memakai `naive_bayes_ner_model.pkl` jika berkas utama tidak tersedia.
+- Notebook pelatihan dan data uji beranotasi tidak disertakan, sehingga hasil evaluasi skripsi belum bisa dihitung ulang dari repositori ini saja.
+- Berkas di [`tests/`](tests/) menguji pengumpulan artikel dan memerlukan `scraping_toga.py` serta `scholar_api_toga.py` yang belum tersedia di repositori ini. Untuk memeriksa prediksi kedua model, gunakan [contoh hasil analisis](#contoh-hasil-analisis) di atas.
+
+---
+
+**Reza Alfiansyah** · Program Studi Informatika, Universitas Gunadarma
