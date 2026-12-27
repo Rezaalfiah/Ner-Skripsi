@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Analisis entitas pada abstrak jurnal tanaman herbal menggunakan model BiLSTM atau Naive Bayes.">
+    <meta name="description" content="Analisis entitas pada abstrak jurnal tanaman herbal menggunakan model BiLSTM atau Multinomial Naive Bayes (MNB).">
     <title>Named Entity Recognition Tanaman Obat Keluarga</title>
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,7 +35,7 @@
             <div class="section-heading ner-heading">
                 <div>
                     <span class="section-kicker">Masukkan teks</span>
-                    <h2 class="section-title" id="judul-ner">Analisis abstrak jurnal</h2>
+                    <h2 class="section-title" id="judul-ner">Analisis abstrak jurnal berbahasa Indonesia</h2>
                 </div>
                 <p class="section-subtitle">
                     Seluruh kolom wajib diisi sesuai format. Model hanya menganalisis teks abstrak,
@@ -56,10 +56,11 @@
                         <h3 id="judul-aturan-form">Aturan pengisian</h3>
                         <ul>
                             <li>Semua kolom wajib diisi.</li>
-                            <li>Judul menggunakan huruf dan tanda baca yang memang terdapat pada judul.</li>
-                            <li>Nama penulis menggunakan huruf; pemisah seperti koma, kata “dan”, titik, apostrof, atau tanda hubung diperbolehkan.</li>
+                            <li>Tulis judul seperti yang tercantum di artikel, termasuk angka dan tanda bacanya.</li>
+                            <li>Nama penulis boleh memuat angka, termasuk nomor afiliasi.</li>
                             <li>Tahun terbit ditulis dengan 4 angka dan tidak boleh melebihi tahun {{ current_year }}.</li>
-                            <li>Abstrak dapat memuat maksimal 10.000 karakter.</li>
+                            <li>Abstrak dapat memuat maksimal 10.000 karakter dan 1.000 token (kata atau tanda baca).</li>
+                            <li>Pastikan teks salinan PDF terbaca; perbaiki rangkaian simbol rusak sebelum dianalisis.</li>
                         </ul>
                     </div>
                 </aside>
@@ -80,11 +81,11 @@
                             <input type="text" id="judul" name="judul" value="{{ judul }}"
                                    placeholder="Contoh: Aktivitas ekstrak jahe"
                                    autocomplete="off" required minlength="3" maxlength="300"
-                                   pattern="[A-Za-zÀ-ÖØ-öø-ÿ .,;:!?()'’&amp;/+%–—\-]+"
-                                   title="Gunakan huruf dan tanda baca yang umum digunakan pada judul."
+                                   pattern="[\p{L}\p{N} .,;:!?\(\)\[\]'’&quot;&amp;\/+%–—\-]+"
+                                   title="Gunakan huruf, angka, spasi, dan tanda baca judul."
                                    aria-invalid="{{ 'true' if form_errors.judul else 'false' }}"
                                    aria-describedby="judul-hint{% if form_errors.judul %} judul-error{% endif %}">
-                            <small class="field-hint" id="judul-hint">Huruf dan tanda baca umum; maksimal 300 karakter.</small>
+                            <small class="field-hint" id="judul-hint">Contoh: Uji Aktivitas Ekstrak Jahe 10%. Maksimal 300 karakter.</small>
                             {% if form_errors.judul %}<small class="field-error" id="judul-error">{{ form_errors.judul }}</small>{% endif %}
                         </div>
 
@@ -93,11 +94,11 @@
                             <input type="text" id="penulis" name="penulis" value="{{ penulis }}"
                                    placeholder="Contoh: Reza Alfiansyah, dan S. Putra"
                                    autocomplete="name" required minlength="2" maxlength="200"
-                                   pattern="[A-Za-zÀ-ÖØ-öø-ÿ .,'’–—\-]+"
-                                   title="Gunakan huruf, spasi, koma, kata dan, titik, apostrof, atau tanda hubung."
+                                   pattern="[\p{L}\p{N} .,'’–\-]+"
+                                   title="Gunakan huruf, angka, spasi, koma, titik, apostrof, atau tanda hubung."
                                    aria-invalid="{{ 'true' if form_errors.penulis else 'false' }}"
                                    aria-describedby="penulis-hint{% if form_errors.penulis %} penulis-error{% endif %}">
-                            <small class="field-hint" id="penulis-hint">Angka tidak diperbolehkan pada nama penulis.</small>
+                            <small class="field-hint" id="penulis-hint">Contoh: Siti Aminah¹, Budi Santoso². Maksimal 200 karakter.</small>
                             {% if form_errors.penulis %}<small class="field-error" id="penulis-error">{{ form_errors.penulis }}</small>{% endif %}
                         </div>
 
@@ -128,6 +129,7 @@
 
                     <fieldset class="model-fieldset">
                         <legend>Pilih model analisis</legend>
+                        {% if form_errors.model %}<p class="field-error" role="alert">{{ form_errors.model }}</p>{% endif %}
                         <div class="model-options">
                             <label class="model-option">
                                 <input type="radio" name="model" value="bilstm"
@@ -135,10 +137,11 @@
                                 <span class="radio-indicator" aria-hidden="true"></span>
                                 <span class="model-option-copy">
                                     <span class="model-option-top">
-                                        <strong>BiLSTM</strong>
+                                        <strong>{{ models.bilstm.name }}</strong>
                                         <small>Utama</small>
                                     </span>
                                     <span>Membaca konteks dari urutan token sebelum dan sesudahnya.</span>
+                                    <span class="model-selection-score">{{ models.bilstm.score }}</span>
                                 </span>
                             </label>
 
@@ -148,10 +151,11 @@
                                 <span class="radio-indicator" aria-hidden="true"></span>
                                 <span class="model-option-copy">
                                     <span class="model-option-top">
-                                        <strong>Naive Bayes</strong>
+                                        <strong>{{ models.naive_bayes.name }}</strong>
                                         <small>Pembanding</small>
                                     </span>
                                     <span>Mengklasifikasikan entitas berdasarkan fitur pada setiap token.</span>
+                                    <span class="model-selection-score">{{ models.naive_bayes.score }}</span>
                                 </span>
                             </label>
                         </div>
@@ -172,7 +176,12 @@
                                 <span class="section-kicker">Hasil analisis</span>
                                 <h2 id="judul-hasil">{{ model_output_title }}</h2>
                             </div>
-                            <span class="result-status">Analisis selesai</span>
+                            <div class="result-meta">
+                                <span class="result-status">Analisis selesai</span>
+                                {% if processing_time %}
+                                    <p class="processing-time">Waktu proses: <strong>{{ processing_time }}</strong></p>
+                                {% endif %}
+                            </div>
                         </div>
 
                         <div class="model-info">
@@ -200,9 +209,7 @@
                             </div>
                         </div>
 
-                        <div class="output-box">
-                            {{ output_text|safe }}
-                        </div>
+                        <div class="output-box">{{ output_text|safe }}</div>
 
                         <!-- TABEL RINGKASAN PER KATEGORI -->
                         <div class="result-block">
@@ -245,7 +252,8 @@
 
                         <!-- DAFTAR SETIAP ENTITAS YANG DITEMUKAN -->
                         <div class="result-block">
-                            <h3>Detail Entitas Terdeteksi</h3>
+                            <h3>Detail Entitas Unik</h3>
+                            <p>Setiap kata atau frasa ditampilkan satu kali, dengan semua label yang ditemukan. Warna di abstrak mengikuti label tiap kemunculan.</p>
                             <div class="table-scroll" tabindex="0" role="region" aria-label="Detail entitas terdeteksi">
                                 <table>
                                     <tr>
@@ -259,7 +267,11 @@
                                             <tr>
                                                 <td>{{ loop.index }}</td>
                                                 <td>{{ item.entity }}</td>
-                                                <td><span class="entity-label">{{ item.label }}</span></td>
+                                                <td>
+                                                    {% for label in item.labels %}
+                                                        <span class="entity-label">{{ label }}</span>
+                                                    {% endfor %}
+                                                </td>
                                             </tr>
                                         {% endfor %}
                                     {% else %}
@@ -289,9 +301,15 @@
                                         <td>{% if tahun %}{{ tahun }}{% else %}<span class="empty-value">Tidak diisi</span>{% endif %}</td>
                                     </tr>
                                     <tr>
-                                        <th>Waktu Proses</th>
+                                        <th>Waktu Analisis</th>
                                         <td>{{ timestamp }}</td>
                                     </tr>
+                                    {% if processing_time %}
+                                        <tr>
+                                            <th>Durasi Proses</th>
+                                            <td>{{ processing_time }}</td>
+                                        </tr>
+                                    {% endif %}
                                 </table>
                             </div>
                         </div>
@@ -307,7 +325,7 @@
             <div>
                 <strong>Named Entity Recognition Tanaman Obat Keluarga</strong>
             </div>
-            <p>BiLSTM &amp; Naive Bayes untuk identifikasi entitas tanaman herbal.</p>
+            <p>BiLSTM &amp; Multinomial Naive Bayes (MNB) untuk identifikasi entitas tanaman herbal.</p>
             <small>© 2026 Reza Alfiansyah. All rights reserved.</small>
         </div>
     </footer>

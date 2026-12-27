@@ -33,16 +33,17 @@ Sistem dirancang untuk mengenali delapan kategori entitas berikut:
 Penelitian ini menggunakan dua model sebagai bahan perbandingan:
 
 - **Bidirectional Long Short-Term Memory (BiLSTM)** sebagai model utama. Model ini mempelajari konteks suatu token berdasarkan urutan kata sebelum dan sesudahnya.
-- **Naive Bayes** sebagai model baseline. Model ini mengklasifikasikan token berdasarkan fitur yang telah dipelajari tanpa mempertimbangkan hubungan sekuensial secara langsung.
+- **Multinomial Naive Bayes (MNB)** sebagai model baseline. Model ini mengklasifikasikan token berdasarkan fitur yang telah dipelajari tanpa mempertimbangkan hubungan sekuensial secara langsung.
 
 ### Hasil Evaluasi
 
-| Model       | Precision | Recall | F1-score |
-| ----------- | --------: | -----: | -------: |
-| BiLSTM      |    0.8333 | 0.8223 |   0.8278 |
-| Naive Bayes |    0.4230 | 0.8684 |   0.5689 |
+| Model | Precision mikro | Recall mikro | F1 mikro |
+| ----- | --------------: | -----------: | -------: |
+| BiLSTM | 92,86% | 91,00% | 91,92% |
+| MNB | 67,47% | 72,60% | 69,94% |
 
-Berdasarkan hasil tersebut, BiLSTM menghasilkan keseimbangan precision dan recall yang lebih baik, sedangkan Naive Bayes memperoleh recall lebih tinggi dengan precision yang lebih rendah.
+Tabel 4.12 pada Bab IV melaporkan evaluasi tingkat entitas pada 216 kalimat uji internal dengan 500 entitas acuan. Website menampilkan F1 mikro dari eksperimen ini sebagai informasi model.
+
 
 ## Komponen Proyek
 
@@ -50,12 +51,13 @@ Berdasarkan hasil tersebut, BiLSTM menghasilkan keseimbangan precision dan recal
 Ner-Skripsi/
 ├── app.py
 ├── models/
-│   ├── bilstm_ner_weights.weights.h5
-│   ├── naive_bayes_ner_model.pkl
+│   ├── bilstm_ner_model.keras
+│   ├── multinb_ner_model.pkl
 │   └── ner_mappings.pkl
 ├── templates/
 │   ├── about.html
 │   ├── analyze.html
+│   ├── evaluate.html
 │   └── index.html
 ├── static/
 │   ├── css/
@@ -71,7 +73,7 @@ Ner-Skripsi/
 Komponen utama dalam proyek ini meliputi:
 
 - `app.py` untuk menjalankan aplikasi, memuat model secara lazy, dan menangani proses prediksi.
-- `models/` untuk menyimpan bobot BiLSTM, model Naive Bayes, dan konfigurasi pemetaan NER.
+- `models/` untuk menyimpan model BiLSTM dalam format `.keras`, model Multinomial Naive Bayes, dan konfigurasi pemetaan NER.
 - `templates/` dan `static/` untuk membentuk antarmuka web serta menyediakan aset pendukung.
 - `requirements.txt` dan `Dockerfile` untuk mendefinisikan lingkungan aplikasi.
 
@@ -79,9 +81,48 @@ Komponen utama dalam proyek ini meliputi:
 
 Aplikasi dikembangkan menggunakan Python, Flask, TensorFlow/Keras, Scikit-learn, NumPy, HTML, dan CSS.
 
+Model BiLSTM dimuat dari arsitektur dan bobot yang tersimpan di `models/bilstm_ner_model.keras`. Pemuat model menyediakan layer `StripMask` dan melewati konfigurasi training yang tidak diperlukan untuk prediksi. Untuk Keras 3.12 pada Python 3.10, konfigurasi `quantization_config: null` dari ekspor Keras 3.13 disesuaikan hanya di memori. File model asli tidak ditulis ulang. Simpan `ner_mappings.pkl` dari ekspor pelatihan yang sama agar pemetaan token dan label sesuai.
+
+Model Multinomial Naive Bayes dimuat dari `models/multinb_ner_model.pkl`, berupa dictionary berisi `model` (MultinomialNB) dan `vectorizer` (DictVectorizer). Fitur token dan konteks mengikuti nama fitur vectorizer tersebut. Referensi helper notebook yang tersimpan sebagai metadata tidak diperlukan saat inferensi web. Ekspor lama berupa Pipeline di `naive_bayes_ner_model.pkl` tetap didukung jika file model baru tidak tersedia.
+
+Multinomial Naive Bayes memilih kelas dengan probabilitas tertinggi; penyaringan tambahan hanya diterapkan jika `best_nb_threshold` tersedia pada mapping ekspor. BiLSTM tetap menggunakan `best_threshold` dari ekspor pelatihannya. Probabilitas digunakan secara internal untuk prediksi, tidak disertakan dalam hasil. Perbaikan urutan BIO dilakukan setelah seluruh potongan BiLSTM digabung. Abstrak di atas 1.000 token ditolak dengan pesan validasi agar bagian akhir tidak terpotong diam-diam.
+
+Pengujian aplikasi memeriksa pemuatan model, alur prediksi, dan tampilan; pengujian ini tidak mengukur ulang akurasi penelitian. Untuk menilai kesalahan label dan kesesuaian tokenisasi secara menyeluruh, diperlukan kode preprocessing/pelatihan serta data uji beranotasi dari ekspor model yang sama.
+
+### Aturan konteks dan penyajian entitas
+
+- Sesuai aturan anotasi yang diminta, `ekstrak` yang langsung diikuti entitas HERB digabung sebagai satu TREATMENT, misalnya `ekstrak lengkuas putih` dan `ekstrak kunyit`. Bagian tanaman seperti `daun` atau `rimpang` di antaranya ikut dalam frasa. Salah ketik `esktrak` pada contoh input juga dikenali hanya dalam konteks ini; ejaan asli tetap ditampilkan. Nama tanaman yang disebut sendiri tetap mengikuti label model.
+- Aturan tersebut diterapkan setelah prediksi kedua model. Ini bukan pelatihan ulang dan bukan bukti peningkatan akurasi. Nilai F1 penelitian yang tercantum merupakan evaluasi model sebelumnya, bukan evaluasi baru atas aturan ini. Evaluasi akhir memerlukan data beranotasi dengan aturan frasa yang sama.
+- Detail Entitas Unik menggabungkan kata atau frasa yang hanya berbeda kapitalisasi dalam satu baris, dengan semua label yang ditemukan. Ringkasan kategori mencantumkan frasa sekali di setiap kategori yang terdeteksi. Abstrak menampilkan ejaan dan label masing-masing kemunculan. Untuk frasa TREATMENT, ejaan `ekstrak` diutamakan jika ditemukan bersama varian `esktrak`.
+- Sorotan memakai posisi token pada input asli sehingga penulisan angka, spasi, tanda baca, dan ejaan tidak direkonstruksi dari token model.
+- Angka desimal seperti `7,88` dan `0.05` menjadi satu token, mengikuti bentuk angka desimal yang ditemukan pada kosakata kedua artefak model. Aturan tokenisasi lain tetap perlu dibandingkan dengan notebook pelatihan aslinya.
+- Rangkaian panjang tanpa huruf yang didominasi simbol seperti `#!$&` ditolak sebagai indikasi teks salinan rusak. Pemeriksaan ini bersifat heuristik, bukan koreksi OCR; teks asli tetap ada di formulir untuk diperbaiki. Angka, persentase, satuan, dan notasi statistik biasa tetap diperbolehkan. Bagian yang rusak harus disalin ulang dari sumber atau ditranskripsi dengan OCR dan diperiksa, bukan ditebak oleh aplikasi.
+
+## Menjalankan secara lokal
+
+Pada Windows PowerShell, gunakan virtual environment proyek:
+
+```powershell
+.\venv\Scripts\python.exe app.py
+```
+
+Buka `http://127.0.0.1:5000`. Untuk memeriksa halaman dan prediksi kedua model:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Untuk menelusuri prediksi per token dan cakupan kosakata:
+
+```powershell
+.\venv\Scripts\python.exe scripts/diagnose_ner.py tests/fixtures/temulawak_screenshot.txt --output diagnostics/temulawak_audit.json
+```
+
+Fixture temulawak ditranskripsikan dari gambar pengguna untuk mereproduksi masalah; fixture ini bukan data uji beranotasi. Audit menampilkan tag aplikasi dan frekuensi label fitur token yang tersimpan pada model NB, tanpa menghitung akurasi. Istilah yang tidak ditemukan pada kosakata tetap dapat diprediksi dari konteks, tetapi tidak ada jaminan labelnya benar. Model yang berhasil dimuat dan pengujian program yang lulus tidak membuktikan bahwa seluruh hasil NER sudah tepat.
+
 ## Konfigurasi VPS
 
-Konfigurasi Docker menggunakan satu worker Gunicorn agar hanya ada satu salinan model di RAM. Dua thread tetap memungkinkan aplikasi menangani lebih dari satu koneksi tanpa menggandakan proses TensorFlow. Model BiLSTM dan Naive Bayes baru dimuat ketika dipilih untuk analisis.
+Konfigurasi Docker menggunakan satu worker Gunicorn agar hanya ada satu salinan model di RAM. Dua thread tetap memungkinkan aplikasi menangani lebih dari satu koneksi tanpa menggandakan proses TensorFlow. Model BiLSTM dan Multinomial Naive Bayes baru dimuat ketika dipilih untuk analisis.
 
 Nilai berikut dapat disesuaikan ketika container dijalankan:
 
